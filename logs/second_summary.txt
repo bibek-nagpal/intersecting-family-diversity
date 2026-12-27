@@ -1,0 +1,18 @@
+... 500 values of n done
+... 1000 values of n done
+... 1500 values of n done
+... 2000 values of n done
+... 2500 values of n done
+... 3000 values of n done
+... 3500 values of n done
+... 4000 values of n done
+... 4500 values of n done
+... 5000 values of n done
+... 5500 values of n done
+certificate files checked: 23
+proved by the recursion: 5969 of 5970
+resting on certificates alone: [16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 32]
+failures: []
+n without a proof: []
+RESULT: ALL n FROM 16 TO 5999 VERIFIED
+exit 0

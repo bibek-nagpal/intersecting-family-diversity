@@ -1,0 +1,23 @@
+36 9 BOUNDS 10 0.082220 11 0.108836 12 0.140356 13 0.177048 14 0.219225 15 0.268176 16 0.326284 17 0.399248 18 0.489777
+40 10 BOUNDS 11 0.079895 12 0.102998 13 0.129879 14 0.160712 15 0.195660 16 0.235298 17 0.280866 18 0.334176 19 0.400428 20 0.481419
+44 11 BOUNDS 12 0.078061 13 0.098456 14 0.119849 15 0.146351 16 0.176003 17 0.208942 18 0.245601 19 0.286528 20 0.332701 21 0.386131 22 0.450863
+48 12 BOUNDS 13 0.076578 14 0.094824 15 0.115513 16 0.138721 17 0.164516 18 0.193050 19 0.224712 20 0.257070 21 0.295221 22 0.337971 23 0.387070 24 0.446120
+52 13 BOUNDS 14 0.074295 15 0.090505 16 0.109053 17 0.129743 18 0.152490 19 0.177379 20 0.204548 21 0.234258 22 0.266723 23 0.198430 24 0.216469 25 0.235293 26 0.254900
+16 4 certificate valid, steps 3 final margin 1.09e-02
+17 4 certificate valid, steps 2 final margin 1.70e-03
+18 4 certificate valid, steps 2 final margin 4.35e-03
+19 4 certificate valid, steps 2 final margin 5.91e-03
+20 4 certificate valid, steps 2 final margin 6.79e-03
+20 5 certificate valid, steps 9 final margin 4.87e-05
+21 5 certificate valid, steps 4 final margin 7.71e-03
+22 5 certificate valid, steps 3 final margin 8.05e-03
+23 5 certificate valid, steps 2 final margin 3.70e-04
+24 6 certificate valid, steps 17 final margin 1.60e-03
+25 6 certificate valid, steps 7 final margin 1.14e-02
+26 6 certificate valid, steps 5 final margin 1.73e-03
+27 6 certificate valid, steps 4 final margin 9.09e-03
+28 7 certificate valid, steps 21 final margin 1.24e-03
+29 7 certificate valid, steps 8 final margin 1.29e-03
+32 8 certificate valid, steps 24 final margin 2.69e-04
+33 8 certificate valid, steps 9 final margin 5.91e-04
+37 9 certificate valid, steps 10 final margin 2.26e-04
