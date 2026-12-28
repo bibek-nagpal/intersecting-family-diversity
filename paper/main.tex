@@ -1,0 +1,467 @@
+\documentclass[11pt,reqno]{amsart}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype,amssymb,mathtools,booktabs,graphicx,enumitem}
+\usepackage[letterpaper,hmargin=1.1in,vmargin=0.97in]{geometry}
+\usepackage[hidelinks,pdfauthor={Bibek Nagpal},pdftitle={An alternative proof of the maximum diversity bound for intersecting families with 4k <= n < 6000}]{hyperref}
+\emergencystretch=1.5em
+\numberwithin{equation}{section}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\F}{\mathcal F}\newcommand{\U}{\mathcal U}\newcommand{\G}{\mathcal G}
+\newcommand{\T}{\mathcal T}
+\newcommand{\E}{\mathbb E}\newcommand{\ip}[2]{\langle #1,#2\rangle}
+\newcommand{\norm}[1]{\lVert #1\rVert}
+\newcommand{\ff}[2]{(#1)_{#2}}
+
+\begin{document}
+\title[Maximum diversity of intersecting families]{An alternative proof of the maximum diversity bound\\ for intersecting families with $4k\le n<6000$}
+\author{Bibek Nagpal}
+\address{Birla Institute of Technology and Science, Pilani, Pilani Campus, Rajasthan 333031, India}
+\subjclass[2020]{Primary 05D05; Secondary 05E30, 68V05, 90C22}
+\keywords{intersecting family, diversity, Kruskal--Katona theorem, Johnson scheme, semidefinite programming, computer-assisted proof}
+\begin{abstract}
+The diversity of an intersecting family of $k$-subsets of an $n$-set is the least number of members that avoid a common point. Frankl and Wang conjectured that it is at most $\binom{n-3}{k-2}$ whenever $n>4k$. Zhang proved this for $n\ge6000$, and two public Lean developments of December 2026, by wispiANt and by Kocupyr, give proofs for all $n>4k$. The former also covers $n=4k$ and the families that attain equality. We give an alternative, computer-assisted proof of these statements for $4k\le n<6000$. Like the earlier proofs, it follows Zhang's strategy of comparing the growth of upper shadows with the growth of their point-avoiding sections. It uses a finite recursion, evaluated in interval arithmetic for each $n$, and semidefinite certificates for small $n$, verified in exact arithmetic.
+\end{abstract}
+\maketitle
+
+\section{Introduction}
+Let $[n]=\{1,\dots,n\}$ and let $\binom{[n]}k$ be the family of its $k$-subsets. A family $\F\subseteq\binom{[n]}k$ is \emph{intersecting} if any two of its members meet. By the Erd\H{o}s--Ko--Rado theorem \cite{EKR}, an intersecting family has at most $\binom{n-1}{k-1}$ members when $n\ge2k$, with equality for the $k$-sets that contain a given point. The \emph{diversity}
+\[\gamma(\F)=\min_{i\in[n]}|\F(\bar i)|,\qquad \F(\bar i)=\{F\in\F:i\notin F\},\]
+measures how far $\F$ is from having a common point.
+
+The problem of maximising $\gamma(\F)$ over all intersecting families goes back to a question of Katona; see \cite{LP}. For $X\in\binom{[n]}3$ let
+\[\T_{=2}(X)=\{F\in\tbinom{[n]}k:|F\cap X|=2\},\qquad \T_{\ge2}(X)=\{F\in\tbinom{[n]}k:|F\cap X|\ge2\}.\]
+These families are intersecting and, for $n\ge4k$, have diversity $\binom{n-3}{k-2}$. Lemons and Palmer \cite{LP} proved that this is the maximum for $n\ge6k^3$. The range was widened to $n\ge6k^2$ by Frankl \cite{F17}, to $n>Ck$ with an unspecified constant $C$ by Kupavskii \cite{K}, to $n>72k$ by Frankl \cite{F20}, and to $n>36k$ by Frankl and Wang \cite{FW24}. According to \cite{Z}, a preprint of Frankl and Wang from October 2026 treats $n>10k$.
+
+Some linear lower bound on $n$ is needed. Frankl \cite{F17} suggested that $n>3k$ might suffice, but Huang \cite{H} found counterexamples, and Kupavskii \cite{K} and Wagner \cite{W} independently arrived at the same construction, which lives on six points. Frankl and Wang \cite{FW} then conjectured that the bound holds for $n>4k$. 
+
+\begin{theorem}\label{main}
+Let $k\ge2$ and $4k\le n<6000$, and let $\F\subseteq\binom{[n]}k$ be intersecting. Then
+\[\gamma(\F)\le\binom{n-3}{k-2}.\]
+Equality holds if and only if $\T_{=2}(X)\subseteq\F\subseteq\T_{\ge2}(X)$ for some $X\in\binom{[n]}3$.
+\end{theorem}
+
+\subsection*{Earlier proofs}
+Theorem~\ref{main} is not new. Zhang \cite[Theorem 1.4]{Z} proved the same statement for $n\ge4k$ and $n\ge6000$. The repository \cite{Wi}, first committed on 16 December 2026, contains a Lean~4 proof of the bound and of the characterisation of equality for all $k\ge2$ and $n\ge4k$. The repository \cite{Ko}, first committed on 23 December 2026, contains a Lean~4 proof of the bound for all $k\ge2$ and $n>4k$. Neither assumes Zhang's theorem. We have read their descriptions but have not compiled them. For fixed $k$ and sufficiently large $n$, the extremal families were described by Magnan, Palmer and Wood \cite{MPW}.
+
+The present proof was found without knowledge of \cite{Wi} and \cite{Ko}. It covers a smaller range, and its computations are not checked by a proof assistant. It may be of interest as an independent confirmation, because it rests on different computations: interval arithmetic and rational semidefinite certificates.
+
+\subsection*{Relation to Zhang's work}
+The strategy of our proof is Zhang's: pass from $\F$ to its upper shadows, bound their point-avoiding sections from below, propagate the bounds from layer to layer by a spectral inequality, and contradict the Erd\H{o}s--Ko--Rado bound at a layer $t\le n/2$. Lemma~\ref{sections} is \cite[Claim 2.1]{Z}. Lemmas~\ref{step} and~\ref{cross} are modified forms of inequalities from \cite[Section 2]{Z}. In \cite{Z} the recursion is compared with explicit curves, and the error terms in this comparison are the reason for the assumption $n\ge6000$. We make small $n$ accessible in the following way.
+\begin{enumerate}[label=(\roman*),nosep]
+\item The one-step inequality (Lemma~\ref{step}) has exact constants, uses the actual density of the next layer in place of its Erd\H{o}s--Ko--Rado bound, and exploits an integrality property.
+\item The cross-layer inequality (Lemma~\ref{cross}) has three free parameters, which are optimised numerically.
+\item The curves are replaced by a finite recursion that is evaluated in interval arithmetic for each $n$ (Section~\ref{rec}).
+\item For the smallest $n$, all inequalities are combined in a semidefinite program whose infeasibility is certified in exact arithmetic (Section~\ref{sdp}).
+\end{enumerate}
+
+\subsection*{Outline of the proof}
+Suppose that $\F$ violates the theorem. For $t\ge k$ let $\U_t$ be the family of all $t$-sets that contain a member of $\F$. Each $\U_t$ is intersecting, so it contains at most the proportion $t/n$ of all $t$-sets when $t\le n/2$. We show that the families $\U_t$ would have to grow too fast to respect this cap.
+
+The Kruskal--Katona theorem gives a first lower bound for the density of every section $\U_t(\bar i)$. The families $\T_{\ge2}(X)$ attain it, so it cannot lead to a contradiction by itself. Section~\ref{comb} uses the assumption that $\U_t$ is not contained in any $\T_{\ge2}(X)$: of the two sections ``$j$ but not $i$'' and ``$i$ but not $j$'', at least one is small. This prevents a single point from having a large influence on $\U_t(\bar i)$. In Section~\ref{spec} we show that an intersecting family without influential points has a much larger density at the next layer. Applied to the sections $\U_t(\bar i)$, this yields increasing lower bounds $d_t$ for their densities. Applied to $\U_t$ itself, and combined with the cross-layer inequality, it yields lower bounds $y_t$ for the density of $\U_t$ that finally exceed $t/n$. Figure~\ref{fig} shows a typical case.
+
+\begin{figure}[t]
+\centering\includegraphics{figure1.pdf}
+\caption{The recursion of Section~\ref{rec} for $n=400$, $k=100$. The dotted line is the lower bound $d_t$ for the densities of the sections $\U_t(\bar i)$. The solid line is the lower bound $y_t$ for the density of $\U_t$, started from the assumption that $\U_{100}$ has density at least $0.1249$. It crosses the cap $t/n$ after layer $188$, which excludes the corresponding cell of densities.}\label{fig}
+\end{figure}
+
+\subsection*{What the proof uses}
+We use the Erd\H{o}s--Ko--Rado theorem, the Kruskal--Katona theorem \cite{Kr,Ka} in its lexicographic form and in Lov\'asz's form (both are in \cite{FT}), a theorem of Erd\H{o}s and Lov\'asz \cite{EL} for $k=3$, the decomposition of functions on $\binom{[n]}t$ into levels, and the computations described in Section~\ref{comp}. A special case of a stability theorem of Frankl and Kupavskii \cite{FK} is also needed. We prove it in Appendix~\ref{app}. The proof does not depend on \cite[Theorem 1.4]{Z}, \cite{Wi} or \cite{Ko}.
+
+\section{Reductions}\label{red}
+Put $D_t=\binom{n-3}{t-2}$ and $h=\lfloor n/2\rfloor$.
+
+\subsection{The extremal families}\label{extremal}
+Let $\T_{=2}(X)\subseteq\F\subseteq\T_{\ge2}(X)$. For $i\in X$, the members that avoid $i$ are exactly the $D_k$ sets $F$ with $F\cap X=X\setminus\{i\}$. A point $y\notin X$ is avoided by at least $3\binom{n-4}{k-2}=3\frac{n-k-1}{n-3}D_k>D_k$ members of $\T_{=2}(X)$. So $\gamma(\F)=D_k$. More generally, if $\F\subseteq\T_{\ge2}(X)$, then the members that avoid $i\in X$ contain $X\setminus\{i\}$. Hence $\gamma(\F)\le D_k$, and equality forces $\T_{=2}(X)\subseteq\F$.
+
+\begin{definition}
+A family is \emph{unstructured} if it is not contained in $\T_{\ge2}(X)$ for any $3$-set $X$.
+\end{definition}
+
+By the preceding paragraph, Theorem~\ref{main} follows if the following assumption leads to a contradiction for all $4k\le n<6000$.
+\begin{equation}\label{assume}
+\F\subseteq\tbinom{[n]}k\text{ is intersecting and unstructured, and }\gamma(\F)\ge D_k .
+\end{equation}
+
+\subsection{Upper shadows}
+Assume \eqref{assume}. For $k\le t\le n$ let $\U_t$ be the family of $t$-subsets of $[n]$ that contain a member of $\F$. We use the following properties.
+\begin{enumerate}[label=(U\arabic*),nosep]
+\item\label{U1} $\U_t$ is intersecting, and every superset of a member of $\U_t$ belongs to the corresponding family $\U_{t'}$.
+\item\label{U2} $|\U_t(\bar i)|\ge D_t$ for all $i$. Indeed, $\U_t(\bar i)$ is the upper shadow of $\F(\bar i)$ in $[n]\setminus\{i\}$, and $|\F(\bar i)|\ge\binom{n-3}{k-2}=\binom{n-3}{(n-1)-k}$. Taking complements in $[n]\setminus\{i\}$ and applying the Kruskal--Katona theorem gives at least $\binom{n-3}{(n-1)-t}=D_t$ sets.
+\item\label{U3} $\U_t$ is unstructured for $k\le t\le n-3$. For a given $X$, some $F\in\F$ has $|F\cap X|\le1$, and it can be enlarged to a $t$-set without adding a point of $X$.
+\end{enumerate}
+
+\subsection{Reduction to \texorpdfstring{$k=\lfloor n/4\rfloor$}{k = n/4}}
+If $\F$ satisfies \eqref{assume} for $(n,k)$ and $k\le k_0=\lfloor n/4\rfloor$, then $\U_{k_0}$ satisfies it for $(n,k_0)$. So it suffices to refute \eqref{assume} for the single value $k=\lfloor n/4\rfloor$, for each $n$.
+
+\subsection{The cases \texorpdfstring{$k=2$ and $k=3$}{k = 2 and k = 3}}
+An intersecting graph is a star or a triangle, and a triangle on $X$ is contained in $\T_{\ge2}(X)$. A star has diversity $0$. So \eqref{assume} is impossible for $k=2$.
+
+Let $k=3$ and $n\ge12$, so that $\gamma(\F)\ge n-3\ge9$. Suppose first that no two points cover $\F$. Then $|\F|\le10$ by a theorem of Erd\H{o}s and Lov\'asz \cite{EL}. A fixed member $F_0$ meets every member, so the degrees of its three points sum to at least $|\F|+2$. One of them is at least $(|\F|+2)/3$, and $\gamma(\F)\le(2|\F|-2)/3\le6$, a contradiction.
+
+So some pair $\{x,y\}$ covers $\F$. The graphs
+\[G_y=\{F\setminus\{y\}:x\notin F\in\F\},\qquad G_x=\{F\setminus\{x\}:y\notin F\in\F\}\]
+are cross-intersecting and have at least $9$ edges each. If one of them had two disjoint edges, the other would have at most $4$ edges. So each is a star, because a triangle has only $3$ edges. Let $z$ be the centre of $G_x$. It has at least $9$ leaves, so an edge of $G_y$, which meets all edges of $G_x$, contains $z$. Hence $z$ is also the centre of $G_y$, and $\F\subseteq\T_{\ge2}(\{x,y,z\})$, contrary to \eqref{assume}.
+
+\medskip
+From now on we assume \eqref{assume} with $k=\lfloor n/4\rfloor\ge4$, so $n\ge16$. We work towards a contradiction.
+
+\subsection{Densities}\label{dens}
+For $k\le t\le n/2+1$ and $i\ne j$ put
+\[b_t=\frac{|\U_t|}{\binom nt},\quad b_t(i)=\frac{|\{U\in\U_t:i\in U\}|}{\binom{n-1}{t-1}},\quad b_t(\bar i)=\frac{|\U_t(\bar i)|}{\binom{n-1}t},\quad b_t(j,\bar i)=\frac{|\U_t(j,\bar i)|}{\binom{n-2}{t-1}},\]
+where $\U_t(j,\bar i)$ is the family of members of $\U_t$ that contain $j$ and avoid $i$. Throughout, $d_t$ denotes a number for which $b_t(\bar i)\ge d_t$ has been proved for all $i$. By \ref{U2} we may always take
+\begin{equation}\label{KK}
+d_t\ge\frac{D_t}{\binom{n-1}t}=\frac{t(t-1)}{(n-1)(n-2)} .
+\end{equation}
+Averaging over $i$ shows that $b_t\ge d_t$.
+
+\section{Two opposite sections}\label{comb}
+Two families are \emph{cross-intersecting} if every member of the first meets every member of the second. We need two facts about such pairs. The first is due to Frankl and Wang \cite[Lemma 2.4]{FW}, who state it for $r<b$. We also need the case $r=b$, and therefore include a proof.
+
+\begin{lemma}\label{ci}
+Let $\mathcal A\subseteq\binom{[m]}a$ and $\mathcal B\subseteq\binom{[m]}b$ be cross-intersecting, where $a\ge1$, $m\ge a+b$ and $1\le r\le b$. If $\varepsilon=\binom ma-|\mathcal A|\le\binom{m-r}a$, then
+\[|\mathcal B|\le\varepsilon\,\binom{m-r}{b-r}\Big/\binom{m-r}a .\]
+\end{lemma}
+\begin{proof}
+We may assume $\mathcal B\ne\emptyset$. Let $\mathcal B^c$ be the family of complements of members of $\mathcal B$. Its members have size $m-b\ge a$. An $a$-set inside a member of $\mathcal B^c$ is disjoint from a member of $\mathcal B$, hence is not in $\mathcal A$. So the family of $a$-sets contained in members of $\mathcal B^c$ has size at most $\varepsilon$. Write $|\mathcal B|=\binom x{m-b}$ with a real number $x\ge m-b$. Lov\'asz's form of the Kruskal--Katona theorem gives $\binom xa\le\varepsilon\le\binom{m-r}a$, so $x\le m-r$. The quotient $\binom x{m-b}/\binom xa$ is a positive multiple of $\prod_{i=a}^{m-b-1}(x-i)$, which is non-decreasing for $x\ge m-b$. Therefore
+\[|\mathcal B|=\binom x{m-b}\le\binom xa\binom{m-r}{m-b}\Big/\binom{m-r}a\le\varepsilon\binom{m-r}{b-r}\Big/\binom{m-r}a.\qedhere\]
+\end{proof}
+
+The second fact is the case $a=b$, $u=v=3$ of a stability theorem of Frankl and Kupavskii \cite[Theorem 3]{FK}. We give a proof of this case in Appendix~\ref{app}.
+\begin{lemma}\label{fk}
+Let $\mathcal A,\mathcal B\subseteq\binom{[m]}a$ be cross-intersecting, $a\ge3$ and $m\ge2a$. Suppose that both families have more than $\binom{m-1}{a-1}-\binom{m-4}{a-1}+\binom{m-4}{a-3}$ members. Then there is a point $w$ that is avoided by fewer than $\binom{m-4}{a-3}$ members of $\mathcal A$ and by fewer than $\binom{m-4}{a-3}$ members of $\mathcal B$.
+\end{lemma}
+
+We can now show that two opposite sections of $\U_t$ cannot both be large.
+\begin{lemma}[Zhang {\cite[Claim 2.1]{Z}}]\label{sections}
+Let $4\le t<n/2$, let $\U_t$ be unstructured, and suppose that
+\[d_t>\theta_t:=\frac{t(t-1)(t-2)(4n-3t-7)}{(n-1)(n-2)(n-3)(n-4)} .\]
+Then, for all $i\ne j$,
+\[\min\{b_t(j,\bar i),b_t(i,\bar j)\}\le T_t:=\frac{(t-1)(t-2)(3n-2t-6)}{(n-2)(n-3)(n-4)} .\]
+\end{lemma}
+\begin{proof}
+Put $A=\binom{n-6}{t-2}$, $B=\binom{n-6}{t-3}$, $C=\binom{n-6}{t-4}$ and $\gamma(\U_t)=D_t+\delta$. Pascal's rule gives
+\[\theta_t\tbinom{n-1}t=D_t+2C+B-A,\qquad T_t\tbinom{n-2}{t-1}=D_t-A+C .\]
+So $\delta>2C+B-A$, and $\delta\ge0$ by \ref{U2}. Suppose that $\U_t(j,\bar i)$ and $\U_t(i,\bar j)$ both have more than $D_t-A+C$ members.
+
+\emph{A third point.} Delete $j$ from the members of the first family and $i$ from those of the second. We obtain cross-intersecting families of $(t-1)$-subsets of an $(n-2)$-set, with $t-1\ge3$ and $n-2\ge2(t-1)$. For $m=n-2$ and $a=t-1$ the threshold in Lemma~\ref{fk} is exactly $D_t-A+C$. So there is a point $w$ that is avoided by fewer than $C$ members of each family.
+
+\emph{Traces on $X=\{i,j,w\}$.} For $x\in X$ let $D_t-e_x$ be the number of members of $\U_t$ whose trace on $X$ is $X\setminus\{x\}$, let $s_x$ be the number of members with trace $\{x\}$, and let $e$ be the number of members disjoint from $X$. The choice of $w$ means $s_i,s_j<C$. For $\{x,y\}=\{i,j\}$, the members that contain $y$ and avoid $x$ have trace $X\setminus\{x\}$ or $\{y\}$, so $D_t-e_x+s_y>D_t-A+C$. Hence $e_i,e_j<A$.
+
+\emph{Cross-intersection outside $X$.} Outside $X$, the members with trace $X\setminus\{x\}$ form a family of $(t-2)$-sets. It is cross-intersecting with the $(t-1)$-sets that come from trace $\{x\}$ and with the $t$-sets that come from the empty trace. By Lemma~\ref{ci} with $m=n-3$ and $r=3$,
+\begin{equation}\label{traces}
+s_x\le\frac CA\,e_x\quad\text{and}\quad e\le\frac BA\,e_x\qquad\text{whenever }e_x\le A .
+\end{equation}
+
+\emph{Counting.} For $\{x,y,z\}=X$, the members that avoid $x$ number $D_t-e_x+s_y+s_z+e\ge D_t+\delta$. Thus
+\begin{equation}\label{count}
+e_x+\delta\le s_y+s_z+e .
+\end{equation}
+For $x=w$, \eqref{traces} applied to $i$ and $j$ gives $e_w\le2C+B-\delta<A$. So \eqref{traces} holds for all three points. Let $S=e_i+e_j+e_w<3A$. Adding \eqref{count} over the three points and using \eqref{traces} gives $S+3\delta\le(2C+B)S/A$, that is
+\[3\delta\le(2C+B-A)\,S/A .\]
+If $S>0$, this contradicts $\delta>2C+B-A$ and $\delta\ge0$. If $S=0$, then all $s_x$ and $e$ vanish by \eqref{traces}, so $\U_t\subseteq\T_{\ge2}(X)$. This is impossible because $\U_t$ is unstructured.
+\end{proof}
+
+\begin{remark}
+The assumption that $\U_t$ is unstructured is necessary. For $n=16$, $t=4$ and $\U_t=\T_{\ge2}(X)$, one can take $d_t=78/1365$, which exceeds $\theta_t=45/1365$. But for $i,j\in X$ both sections have $78$ members, more than $D_t-A+C=34$.
+\end{remark}
+
+\section{Spectral inequalities}\label{spec}
+\subsection{Levels}
+Let $m\ge1$ and equip functions on $\binom{[m]}t$ with the inner product $\ip fg=\E fg$, where the expectation is over a uniform random $t$-set. The space of functions is the orthogonal sum of \emph{levels} $0\le j\le\min(t,m-t)$. Level $j$ consists of the functions
+\[p^{(t)}(T)=\sum_{B\in\binom Tj}p(B),\qquad p\colon\tbinom{[m]}j\to\mathbb R\ \text{ with }\ \sum_{B\supset A}p(B)=0\ \text{ for all }A\in\tbinom{[m]}{j-1};\]
+see Filmus \cite{Fil} for this decomposition and an explicit orthogonal basis. We write $f^{=j}$ for the component of $f$ at level $j$, and
+\[P_{t,j}=\prod_{x=0}^{j-1}\frac{t-x}{m-t-x} .\]
+For $s\le t$ let $J_{s\to t}f(T)$ be the average of $f$ over the $s$-subsets of $T$. For $t+u\le m$ let $K_{t\to u}f(U)$ be the average of $f$ over the $t$-sets disjoint from $U$.
+
+\begin{lemma}\label{johnson}
+For each $j$ and each $t$ with $j\le\min(t,m-t)$, the maps $p\mapsto p^{(t)}/\norm{p^{(t)}}$ identify the unit spheres of the $j$-th levels at different layers. Under this identification $J_{s\to t}$ acts on level $j$ as the scalar $\sqrt{P_{s,j}/P_{t,j}}$, and $K_{t\to u}$ acts as $(-1)^j\sqrt{P_{t,j}P_{u,j}}$.
+\end{lemma}
+\begin{proof}
+Write $\ff aj=a(a-1)\cdots(a-j+1)$. For $p$ as above, $\sum_{B\supseteq C}p(B)=0$ whenever $|C|<j$. By inclusion--exclusion, for $B\in\binom{[m]}j$ and $A\subseteq B$, the sum of $p(B')$ over all $B'$ with $B'\cap B=A$ is $(-1)^{j-|A|}p(B)$. Hence
+\begin{align*}\norm{p^{(t)}}^2&=\sum_{B,B'}p(B)p(B')\binom{m-|B\cup B'|}{m-t}\Big/\binom mt\\&=\sum_Bp(B)^2\,\sum_{i=0}^j(-1)^{j-i}\binom ji\binom{m-2j+i}{m-t}\Big/\binom mt=\sum_Bp(B)^2\,\binom{m-2j}{t-j}\Big/\binom mt,\end{align*}
+where the sum over $i$ is a $j$-th finite difference. Moreover,
+\[\binom{m-2j}{t-j}\Big/\binom mt=\frac{\ff tj\,\ff{m-t}j}{\ff m{2j}} .\]
+A random $s$-subset of $T$ contains a given $j$-subset of $T$ with probability $\ff sj/\ff tj$. Hence $J_{s\to t}p^{(s)}=(\ff sj/\ff tj)\,p^{(t)}$. Multiplying the square of this factor by $\norm{p^{(t)}}^2/\norm{p^{(s)}}^2$ gives $P_{s,j}/P_{t,j}$. A random $t$-subset of $[m]\setminus U$ contains a given $j$-subset of $[m]\setminus U$ with probability $\ff tj/\ff{m-u}j$. By inclusion--exclusion again, $\sum_{B\cap U=\emptyset}p(B)=(-1)^jp^{(u)}(U)$. So $K_{t\to u}p^{(t)}=(-1)^j(\ff tj/\ff{m-u}j)\,p^{(u)}$, and the same normalisation gives $P_{t,j}P_{u,j}$ for the square of the scalar.
+\end{proof}
+
+We also need level $1$ explicitly. Let $p=t/m$ and $\eta=1/m$. For a function $f$ on $\binom{[m]}t$ let $h_i(f)$ be its average over the $t$-sets that contain $i$ minus its average over the $t$-sets that avoid $i$. Then
+\begin{equation}\label{level1}
+\sum_{i=1}^mh_i(f)=0,\qquad \ip{f^{=1}}{g^{=1}}=(1-\eta)\,p(1-p)\sum_{i=1}^mh_i(f)h_i(g) .
+\end{equation}
+To see this, let $x_i$ be the indicator of $i\in T$. Then $\ip f{x_i-p}=p(1-p)h_i(f)$, and the first identity follows from $\sum_i(x_i-p)=0$. Since $\ip{x_i-p}{x_j-p}=-p(1-p)/(m-1)$ for $i\ne j$, the function $(1-\eta)\sum_ih_i(f)(x_i-p)$ has the same inner products with all $x_i-p$ as $f$. So it equals $f^{=1}$, which gives the second identity.
+
+\subsection{From one layer to the next}
+In this subsection $g_t$ is the indicator function, at layer $t$, of an intersecting family on $[m]$ that is closed under supersets. This will be applied to $\U_t$ with $m=n$ and to $\U_t(\bar i)$ with $m=n-1$. Let $h_i=h_i(g_t)$. We bound the density at layer $t+1$ from below in terms of the density at layer $t$ and an upper bound $H$ for the influences $h_i$. The bound uses two functions. For $s\geq 0$, $H\ge0$ let
+\[\Psi(s,H)=\min_{l\in\mathbb Z_{\ge0}}\big(lH^2+(s-lH)^2\big),\]
+which for $H>0$ is the maximum of $\sum z_i^2$ subject to $0\le z_i\le H$ and $\sum z_i\le s$. Let $\varphi$ be the piecewise linear function on $[0,\infty)$ that agrees with $x^2$ at the integers.
+
+\begin{lemma}[one step]\label{step}
+Let $m\ge6$, $3\le t\le m/2$, $p=t/m$, $\eta=1/m$ and $p'=p+\eta$. Let $\beta$ and $\beta'>0$ be the densities of $g_t$ and $g_{t+1}$, let $s=m(\beta'-\beta)$, and suppose that $h_i\le H$ for all $i$, where $H\geq 0$. Put $\mu_j=j(m-j+1)$ and
+\begin{gather*}
+A=\frac{P_{t,2}+P_{t,3}}{\mu_3-\mu_2},\qquad B=A\mu_2+P_{t,2},\qquad c=(P_{t,1}+B-A\mu_1)(1-\eta)p(1-p),\\
+M=A(t+1)(m-t),\qquad \kappa=\frac{c\,p'(1-p')}{(1-\eta)p^2} .
+\end{gather*}
+If $c>0$ and $\kappa<M$, then
+\begin{equation}\label{E}
+\beta^2+B\beta(1-\beta)\le M\eta s-(M-\kappa)\rho+c\,\Psi(s,H)+\Big(\frac{c\,m\,p'^2}{p^2}-\kappa\Big)\eta^2s^2,
+\end{equation}
+where
+\[\rho=\frac{\beta'}{(t+1)^2}\,\varphi\Big(\frac{(t+1)\eta s}{\beta'}\Big) .\]
+\end{lemma}
+\begin{proof}
+Let $g=g_t$, $g'=g_{t+1}$, $I=J_{t\to t+1}$ and $r=g'-Ig$. Because the family is closed under supersets, $Ig$ vanishes wherever $g'$ does. So $0\le r\le g'$.
+
+\emph{Step 1: levels.} We have $\ip{g'}{Ig}=\E Ig=\beta$ and $\E r=\beta'-\beta=\eta s$. Hence $\norm{Ig}^2=\norm{g'-r}^2=\beta'-2\eta s+\norm r^2$, that is
+\[\beta-\norm{Ig}^2=\eta s-\norm r^2 .\]
+Let $w_j=\norm{g^{=j}}^2$. By Lemma~\ref{johnson}, $I$ multiplies the weight at level $j$ by
+\[\frac{P_{t,j}}{P_{t+1,j}}=\frac{(t+1-j)(m-t-j)}{(t+1)(m-t)}=1-\frac{\mu_j}{(t+1)(m-t)} .\]
+Therefore $\sum_{j\ge1}\mu_jw_j=(t+1)(m-t)(\eta s-\norm r^2)$.
+
+Since the family is intersecting, $\ip g{K_{t\to t}g}=0$. In terms of levels, $\beta^2=\sum_{j\ge1}(-1)^{j+1}P_{t,j}w_j$. We claim that $(-1)^{j+1}P_{t,j}\le A\mu_j-B$ for $2\le j\le t$. Equality holds for $j=2,3$ by the choice of $A$ and $B$. For $j\ge4$, the right side is larger than for $j=3$, because $\mu_j$ increases for $j\le(m+1)/2$, and the left side is at most $P_{t,3}$, because $P_{t,j}$ is non-increasing in $j$. Together with $\sum_{j\ge1}w_j=\beta(1-\beta)$, the claim gives
+\begin{equation}\label{lv}
+\beta^2+B\beta(1-\beta)\le A\sum_{j\ge1}\mu_jw_j+(P_{t,1}+B-A\mu_1)w_1=M(\eta s-\norm r^2)+c\sum_ih_i^2 ,
+\end{equation}
+where the last step uses \eqref{level1}.
+
+\emph{Step 2: positive influences.} Let $u_i$ be the average of $g'$ over the $(t+1)$-sets containing $i$ minus the average of $g$ over the $t$-sets avoiding $i$. Adding $i$ to a set shows $u_i\ge0$. The density of an upward closed family increases with the layer, also among the sets that contain $i$, so $u_i\ge h_i$. Double counting gives $\sum_iu_i=m\beta'-m\beta=s$. So the positive $h_i$ are bounded by $H$ and have sum at most $s$, and their squares sum to at most $\Psi(s,H)$.
+
+\emph{Step 3: negative influences.} Let $x_i$ be the indicator of $i$ at layer $t+1$. Let $\alpha_i'$ be the average of $g'$ over the $(t+1)$-sets containing $i$, and let $\alpha_i$ and $\bar\alpha_i$ be the averages of $g$ over the $t$-sets containing and avoiding $i$. Then $\ip{g'}{x_i}=p'\alpha_i'$ and $\ip{Ig}{x_i}=p\alpha_i+\eta\bar\alpha_i$. Subtracting,
+\[\ip r{x_i}=p'(\alpha_i'-\bar\alpha_i)-p(\alpha_i-\bar\alpha_i)=p'u_i-ph_i .\]
+If $h_i<0$, then $|h_i|\le\ip r{x_i}/p$. The Gram matrix of the functions $x_i-p'$ has largest eigenvalue $p'(1-p')/(1-\eta)$, and these functions sum to $0$. Hence
+\[\sum_i\ip r{x_i}^2=\sum_i\ip r{x_i-p'}^2+mp'^2\eta^2s^2\le\frac{p'(1-p')}{1-\eta}\big(\norm r^2-\eta^2s^2\big)+mp'^2\eta^2s^2 .\]
+The squares of the negative $h_i$ sum to at most $p^{-2}$ times this bound.
+
+\emph{Step 4: conclusion.} Inserting Steps 2 and 3 into \eqref{lv} gives \eqref{E} with $\norm r^2$ in place of $\rho$. The total coefficient of $\norm r^2$ is $\kappa-M<0$, so it remains to show $\norm r^2\ge\rho$. The function $(t+1)r$ takes integer values and vanishes where $g'=0$. On the support of $g'$, which has density $\beta'$, its mean is $(t+1)\eta s/\beta'$. Since $x^2=\varphi(x)$ for integers $x$ and $\varphi$ is convex, Jensen's inequality gives $(t+1)^2\norm r^2\ge\beta'\varphi((t+1)\eta s/\beta')$.
+\end{proof}
+
+\subsection{Bounds for the influences}\label{infl}
+For the family $\U_t$ on $m=n$ points, $h_i=(b_t-b_t(\bar i))/p$ with $p=t/n$, so
+\begin{equation}\label{Hwhole}
+h_i\le(b_t-d_t)\,n/t .
+\end{equation}
+For the section $\U_t(\bar i)$ on $m=n-1$ points, put $p=t/(n-1)$ and $\beta=b_t(\bar i)$. Its influences are $(b_t(j,\bar i)-\beta)/(1-p)$ for $j\ne i$. Counting the members that contain exactly one of $i$ and $j$ gives $b_t(\bar i)-b_t(\bar j)=p\,(b_t(j,\bar i)-b_t(i,\bar j))$. If $4\le t<n/2$ and $d_t>\theta_t$, Lemma~\ref{sections} therefore implies
+\begin{equation}\label{cap}
+b_t(j,\bar i)\le T_t+(\beta-d_t)/p .
+\end{equation}
+If one of the conditions $4\le t<n/2$ and $d_t>\theta_t$ fails, we use \eqref{cap} with $T_t$ replaced by $1$, which is trivially true.
+
+\subsection{Comparing two distant layers}
+The next lemma compares $\U_s$ and $\U_t$ for $s\le t$. The quantity $H_t$ below measures how strongly the influences on the two layers are aligned. The first part bounds it from below. The second part converts it into growth of $b_t$.
+
+\begin{lemma}[cross-layer]\label{cross}
+Let $k\le s\le t\le n/2$, $m=n$, $a=b_s$, $b=b_t$, $q=1-t/n$ and $h_i(t)=b_t(i)-b_t(\bar i)$, and define $H_t$ by
+\[aH_t=\Big(1-\frac1n\Big)\sum_{i=1}^n\big(a-b_s(\bar i)\big)h_i(t) .\]
+Let $\tau,\theta,\theta'$ be real numbers such that
+\[u_j=1-\theta(-1)^jP_{s,j}>0\ \ (1\le j\le s),\qquad v_j=1-\theta'(-1)^jP_{t,j}\ \begin{cases}>0&(1\le j\le s),\\ \ge0&(s<j\le t).\end{cases}\]
+Let $e$ be any number with
+\[e\ge\max_{2\le j\le s}\sqrt{\frac{P_{s,j}}{P_{t,j}}}\,\frac{|1-\tau(-1)^jP_{t,j}|}{\sqrt{u_jv_j}},\qquad\text{and put}\qquad
+\omega=q\Big(1+\tau P_{t,1}-e\sqrt{u_1v_1P_{t,1}/P_{s,1}}\Big) .\]
+Then
+\begin{equation}\label{first}
+\omega H_t\ge1+(\tau-1)b-e\sqrt{\Big(\frac{1-a}a+\theta\Big)\big(b(1-b)+\theta'b^2\big)} .
+\end{equation}
+Moreover, if $t<n/2$, $z=t/n$ and $b_s(\bar i)\ge d_s$ for all $i$, then
+\begin{equation}\label{inc}
+zH_t+\Big(1-z-\frac1n\Big)H_{t+1}\le\Big(1-\frac1n\Big)\Big(1-\frac{d_s}a\Big)n\,(b_{t+1}-b_t) .
+\end{equation}
+\end{lemma}
+\begin{proof}
+Let $f$ and $g$ be the indicator functions of $\U_s$ and $\U_t$, and write $J=J_{s\to t}$ and $K=K_{t\to t}$. Since $\U$ is closed under supersets, $Jf$ vanishes outside $\U_t$, so $\ip{Jf}g=\E Jf=a$. Since $\U_t$ is intersecting, $Kg$ vanishes on $\U_t$, so $\ip{Jf}{Kg}=0$. Thus
+\begin{equation}\label{start}
+a=\ip{Jf}{(1-\tau K)g}.
+\end{equation}
+We evaluate the right side level by level.
+
+\emph{Levels $0$ and $1$.} Level $0$ contributes $ab(1-\tau)$, and level $1$ contributes $(1+\tau P_{t,1})\ip{(Jf)^{=1}}{g^{=1}}$. The average of $Jf$ over the $t$-sets avoiding $i$ is $b_s(\bar i)$, so $h_i(Jf)=(a-b_s(\bar i))\,n/t$, and \eqref{level1} gives $\ip{(Jf)^{=1}}{g^{=1}}=aqH_t$.
+
+\emph{Levels $j\ge2$.} Because $f$ and $g$ are indicators of intersecting families, $\sum_{j\ge0}(-1)^jP_{s,j}\norm{f^{=j}}^2=0$ and similarly for $g$. Combined with $\sum_{j\ge1}\norm{f^{=j}}^2=a(1-a)$, this gives
+\[\sum_{j\ge1}u_j\norm{f^{=j}}^2=a(1-a)+\theta a^2,\qquad\sum_{j\ge1}v_j\norm{g^{=j}}^2=b(1-b)+\theta'b^2 .\]
+Denote the right sides by $\Phi$ and $\Gamma$. By Lemma~\ref{johnson}, the definition of $e$ and the Cauchy--Schwarz inequality, the levels $j\ge2$ contribute at most
+\[e\sum_{j=2}^s\sqrt{u_j}\norm{f^{=j}}\sqrt{v_j}\norm{g^{=j}}\le e\sqrt{(\Phi-u_1\norm{f^{=1}}^2)(\Gamma-v_1\norm{g^{=1}}^2)}\le e\sqrt{\Phi\Gamma}-e\sqrt{u_1v_1}\,\norm{f^{=1}}\norm{g^{=1}} .\]
+Finally, $aqH_t=\ip{(Jf)^{=1}}{g^{=1}}\le\sqrt{P_{s,1}/P_{t,1}}\,\norm{f^{=1}}\norm{g^{=1}}$ by Lemma~\ref{johnson}. Inserting these estimates into \eqref{start} and dividing by $a$ gives \eqref{first}.
+
+\emph{Growth.} Let $h_i(t+1)=b_{t+1}(i)-b_{t+1}(\bar i)$. Then $b_t(\bar i)=b_t-zh_i(t)$ and $b_{t+1}(i)=b_{t+1}+(1-z-\frac1n)h_i(t+1)$. Adding $i$ to a set shows $b_{t+1}(i)\ge b_t(\bar i)$. So the numbers
+\[b_{t+1}-b_t+zh_i(t)+\Big(1-z-\frac1n\Big)h_i(t+1)\]
+are non-negative, and by \eqref{level1} they sum to $n(b_{t+1}-b_t)$. Multiply the $i$-th number by $a-b_s(\bar i)\le a-d_s$ and add. Since $\sum_i(a-b_s(\bar i))=0$, the left side becomes $\frac{a}{1-1/n}\big(zH_t+(1-z-\frac1n)H_{t+1}\big)$, and the right side is at most $(a-d_s)\,n(b_{t+1}-b_t)$.
+\end{proof}
+The corresponding inequality in \cite{Z} has $\theta=9$, $\theta'=0$ and $\tau=(n-t)^2/t^2$. Every admissible choice of the parameters gives a valid bound. So they can be taken from a numerical search that need not be rigorous.
+
+\subsection{Terminal conditions}\label{term}
+By the Erd\H{o}s--Ko--Rado theorem, $b_t\le t/n$ for $t\le n/2$. If $n$ is odd, then $\U_h$ contains no complement of a member of $\U_{h+1}$, because such a set would be disjoint from a member. Hence $b_h+b_{h+1}\le1$. Lemma~\ref{step} can be applied to $\U_t$ up to $t=h$.
+
+\section{The recursion}\label{rec}
+We now describe a finite computation whose success for a given $n$ refutes \eqref{assume} for $k=\lfloor n/4\rfloor$.
+
+\subsection{Lower bounds for the sections}\label{del}
+Start with $d_k=\frac{k(k-1)}{(n-1)(n-2)}$ from \eqref{KK}. Suppose that $d_t$ is known, where $k\le t<h$. Consider \eqref{E} for the section $\U_t(\bar i)$, with $m=n-1$ and with $H=H(\beta)$ given by \eqref{cap}. Suppose that for some $\lambda>d_t$ no pair $\beta\ge d_t$, $\beta\le\beta'<\lambda$ satisfies \eqref{E}. Then $b_{t+1}(\bar i)\ge\lambda$ for all $i$, and we set
+\[d_{t+1}=\max\Big\{\lambda,\frac{t(t+1)}{(n-1)(n-2)}\Big\} .\]
+
+To verify a proposed $\lambda$, divide $[d_t,\lambda]$ into cells $[x_0,x_1]$ and consider $\beta$ in one cell.
+\begin{enumerate}[label=(\alph*),nosep]
+\item The left side of \eqref{E} is at least its value at $\beta=x_0$, provided its derivative in $\beta$, a linear function, is positive at $x_0$ and $x_1$. This is checked.
+\item On the right side, $s<m(\lambda-x_0)$, and $H(\beta)\le H(x_1)$ because $H$ is increasing. The function $\Psi$ is non-decreasing in both arguments.
+\item For fixed $y$, $\beta'\varphi(y/\beta')$ is non-increasing in $\beta'$, because $\varphi$ is convex and $\varphi(0)=0$. So $\rho$ may be evaluated at $\beta'=\lambda$.
+\item With this choice, the slope of $\rho$ as a function of $\eta s$ is at most $(2l+1)/(t+1)$, where $l$ is the integer part of the argument of $\varphi$. If $2l+1\le t+1$, which is checked, the right side of \eqref{E} is increasing in $s$.
+\end{enumerate}
+So one evaluation of both sides per cell suffices.
+
+\subsection{Excluding densities of the whole family}\label{whole}
+For $k\le t\le h$ the density $b_t$ lies in $[d_t,t/n]$. Divide this interval into closed cells. All cells are \emph{live} at the beginning, and a cell is declared \emph{dead} once we know that it does not contain $b_t$. Process a base layer $s$ and a live cell $[a_0,a_1]$ of layer $s$ as follows. Assume $b_s\in[a_0,a_1]$, start with $y_s=a_0$, and for $t=s,s+1,\dots,h-1$ compute $y_{t+1}\le b_{t+1}$ as the largest of
+\begin{enumerate}[label=(\alph*),nosep]
+\item the bound from Lemma~\ref{step} for $\U_t$, with $m=n$, $b_t\ge y_t$ and $H$ from \eqref{Hwhole}, verified as in Section~\ref{del};
+\item the bound for $b_{t+1}$ from \eqref{inc}, where $a$ is replaced by $a_1$ on the right side, and $H_t$ and $H_{t+1}$ are bounded from below by \eqref{first} over all $a\ge a_0$ and over all values of $b_t$ and $b_{t+1}$ that are still possible (this is used only if the resulting left side of \eqref{inc} is positive);
+\item the bound $d_{t+1}$.
+\end{enumerate}
+If the resulting value lies in a dead cell, it is raised to the lower end of the next live cell. The cell $[a_0,a_1]$ is dead if some $y_t$ is strictly larger than the upper end of the last live cell of layer $t$, or if $n$ is odd and $y_h+y_{h+1}>1$. The base layers are processed in decreasing order $s=h,h-1,\dots,k$, or only $s=k$ is used.
+
+\begin{proposition}\label{sound}
+If all cells of layer $k$ are dead at the end, then \eqref{assume} is impossible for $(n,k)$.
+\end{proposition}
+\begin{proof}
+Under \eqref{assume}, all the lemmas used apply to $\U_t$ and its sections. We show by induction on the order of processing that $b_t$ never lies in a dead cell of layer $t$. Suppose that this holds so far and that the cell being processed contains $b_s$. Then each computed $y_t$ is a lower bound for $b_t$. Raising it out of a dead cell keeps this property, because $b_t$ lies only in live cells. So no $y_t$ exceeds the upper end of the last live cell of layer $t$, and $y_h+y_{h+1}\le b_h+b_{h+1}\le1$ if $n$ is odd. Hence the cell is not declared dead. In particular, the cells that contain $b_k$ are live at the end.
+\end{proof}
+
+\section{Certificates for small \texorpdfstring{$n$}{n}}\label{sdp}
+For the smallest values of $n$ the recursion does not close, mainly because it uses the inequalities one after another. We then combine them in one semidefinite program for the sections.
+
+Fix $i$ and consider $\G_t=\U_t(\bar i)$ on $m=n-1$ points for the $L=h+2-k$ layers $k\le t\le h+1$. Let $x_t$ be the density of $\G_t$, $p_t=t/m$, and let $h_j(t)$ for $j\ne i$ be the influences. Consider the matrices
+\[\mathbf M=\begin{pmatrix}1\\x\end{pmatrix}\begin{pmatrix}1&x^{\mathsf T}\end{pmatrix},\qquad\mathbf S=\Big(\sum_jh_j(t)h_j(u)\Big)_{t,u},\qquad\mathbf W_l=\Big(\ip{\G_t^{=l}}{\G_u^{=l}}\Big)_{t,u}\ \ (l\ge2),\]
+where $x=(x_t)_t$, and in $\mathbf W_l$ the levels at different layers are identified by Lemma~\ref{johnson}. All these matrices are positive semidefinite. Their entries satisfy the following linear relations.
+\begin{enumerate}[label=(S\arabic*),nosep]
+\item\label{S1} \emph{Containment.} For $t\le u$, the function $J_{t\to u}\G_t$ is supported on $\G_u$, so
+\[x_tx_u+\Big(1-\frac1m\Big)p_t(1-p_u)\mathbf S_{tu}+\sum_{l\ge2}\sqrt{P_{t,l}/P_{u,l}}\,(\mathbf W_l)_{tu}=x_t .\]
+\item\label{S2} \emph{Disjointness.} For $t+u\le m$, no member of $\G_t$ is disjoint from a member of $\G_u$, so
+\[x_tx_u-\Big(1-\frac1m\Big)p_tp_u\mathbf S_{tu}+\sum_{l\ge2}(-1)^l\sqrt{P_{t,l}P_{u,l}}\,(\mathbf W_l)_{tu}=0 .\]
+\item\label{S3} \emph{Integrality.} With $r$ as in the proof of Lemma~\ref{step}, $(t+1)r$ has integer values. So $\E[((t+1)r-l)((t+1)r-l-1)\,\G_{t+1}]\ge0$ for $0\le l\le t$. Since $\norm{J_{t\to t+1}\G_t}^2$ is linear in $\mathbf M,\mathbf S,\mathbf W$, so is this expression.
+\item\label{S4} \emph{Products.} Let $x_t(j)$ and $x_t(\bar j)$ be the densities of $\G_t$ among the $t$-sets containing and avoiding $j$. For every $j$, the following quantities are non-negative, whenever the layers involved are in range:
+\begin{gather*}
+x_t-d_t,\qquad T_t+(x_t-d_t)/p_t-x_t(j),\qquad x_t(\bar j),\\
+x_{t+1}(\bar j)-x_t(\bar j),\qquad x_{t+1}(j)-x_t(j),\qquad x_{t+1}(j)-x_t(\bar j),\\
+1-x_t(j)-x_{m-t}(\bar j),\qquad1-x_t(\bar j)-x_{m-1-t}(\bar j).
+\end{gather*}
+The second one is \eqref{cap} and is used only if $4\le t<n/2$ and $d_t>\theta_t$. The last two hold because $\U$ is intersecting. All are affine in $x$ and $h_j$. So their averages over $j$, and the averages over $j$ of the products of any two of them, are non-negative and linear in $\mathbf M$ and $\mathbf S$.
+\end{enumerate}
+
+A lower bound for $x_t$ under these constraints is a valid new value of $d_t$, since $i$ was arbitrary. The new values strengthen \ref{S4}. After a few rounds the constraints become infeasible, which refutes \eqref{assume}.
+
+A certificate for one round consists of multipliers $y$ for the equations and $\lambda\ge0$ for the inequalities. Exact rational arithmetic is used to compute the matrices $Z$ for which
+\[\text{objective}=\text{bound}+\sum(\text{multiplier})\cdot(\text{constraint})+\sum\ip Z{\,\cdot\,}\]
+holds identically, where the last sum is over the matrices $\mathbf M,\mathbf S,\mathbf W_l$. In the infeasibility round the objective is $0$ and the bound is positive. Rounding errors in the multipliers can make $Z$ slightly indefinite. We therefore verify that $Z+\varepsilon I$ is positive definite for a small rational $\varepsilon$, and subtract $\varepsilon$ times an upper bound for the trace from the bound obtained. The traces of $\mathbf M$, $\mathbf W_l$ and $\mathbf S$ are at most $1+L$, $L$ and $\sum_t\big((1-\frac1m)p_t(1-p_t)\big)^{-1}$, respectively; the last bound follows from \eqref{level1}.
+
+\section{The computations}\label{comp}
+By Section~\ref{red} it suffices to treat the pair $(n,\lfloor n/4\rfloor)$ for each $n$ with $16\le n<6000$. Table~\ref{tab} shows the method used in each case.
+
+\begin{table}[t]
+\centering
+\begin{tabular}{@{}lll@{}}\toprule
+Values of $n$ & Method & Parameters\\\midrule
+$16$--$29$, $32$, $33$, $37$ & infeasibility certificate (Section~\ref{sdp}) & --\\
+$36$, $40$, $44$, $48$, $52$ & $d_t$ from certificates, then Section~\ref{rec} & $s=h,\dots,k$; $300$ or $1000$ cells\\
+all others from $30$ to $299$ & recursion (Section~\ref{rec}) & $s=h,\dots,k$; $300$ or $1000$ cells\\
+$300$--$5999$ & recursion (Section~\ref{rec}) & $s=k$; $120$ or $500$ cells\\\bottomrule
+\end{tabular}
+\caption{Method used for $(n,\lfloor n/4\rfloor)$. The larger number of cells is used only if the smaller one leaves a cell live.}\label{tab}
+\end{table}
+
+\subsection{Rigour}
+The recursion is implemented in C++. Every inequality that enters a decision is evaluated in double-precision interval arithmetic, with outward rounding after each operation. The values of $\lambda$ in Section~\ref{del} and the parameters $\tau,\theta,\theta'$ come from an ordinary floating-point search, and are treated as given constants in the verification. In Lemma~\ref{cross}, the levels $j>31$ are bounded together, using that $P_{s,j}$ and $P_{s,j}/P_{t,j}$ are non-increasing in $j$. The lower bound for $H_t$ over an interval of values $b$ uses that the right side of \eqref{first} is convex in $b$ and hence lies above its tangents.
+
+The multipliers of the certificates were found with a floating-point solver. A separate program verifies them as described in Section~\ref{sdp}, with rational arithmetic in every decision. All $18$ infeasibility certificates and the $5$ certificates that supply bounds $d_t$ are valid. The final positive bounds in the infeasibility certificates lie between $4.8\cdot10^{-5}$ and $1.2\cdot10^{-2}$.
+
+One script compiles the programs, verifies the certificates, runs the recursion for all $n$ and reports whether any $n$ is missing. It takes about $22$ minutes on four processor cores. It confirmed that all $n$ from $16$ to $5999$ are covered. This proves Theorem~\ref{main}.
+
+\subsection{Further checks}
+The following computations are not part of the proof.
+\begin{enumerate}[label=(\arabic*),nosep]
+\item A second implementation of Section~\ref{rec}, with its own interval arithmetic and parameter search, excludes \eqref{assume} for every $n$ from $30$ to $5999$ except $32$, without using certificates.
+\item A second implementation of the certificate check accepts all $23$ certificates.
+\item The inequalities of Lemmas~\ref{step} and~\ref{cross} were evaluated on explicit intersecting families for several $n$, and the constraints of Section~\ref{sdp} on families with $n=12$. No violation was found.
+\item Lemma~\ref{fk} was tested on small cases by a randomised search, and Step~1 of its proof by enumeration.
+\end{enumerate}
+
+\appendix
+\section{Proof of Lemma \ref{fk}}\label{app}
+We use the shifting method of \cite{FK}; for equal set sizes and integral parameters it can be arranged as follows. Write $N=m$, $\mathcal A(\bar w)=\{A\in\mathcal A:w\notin A\}$ and $\mathcal A(w)=\{A\setminus\{w\}:w\in A\in\mathcal A\}$. Put
+\[c=\binom{N-4}{a-3},\qquad d=\binom{N-4}{a-2},\qquad g=c+2d,\qquad N_0=\binom{N-1}{a-1}-\binom{N-4}{a-1}+c .\]
+Then $\binom{N-3}{a-2}=c+d$, and $c\le d$ because $N\ge2a$. Pascal's rule gives $\binom{N-1}{a-1}-\binom{N-3}{a-1}=N_0-(c+d)$. The lemma concerns cross-intersecting $\mathcal A,\mathcal B\subseteq\binom{[N]}a$ with more than $N_0$ members each, and claims that some point is avoided by fewer than $c$ members of each.
+
+\subsection*{Step 1. Large sections force small links}
+\emph{Let $w\in[N]$ and let $\beta$ be an integer with $c\le\beta\le g$. If $|\mathcal B(\bar w)|\ge\beta$, then $|\mathcal A(w)|\le N_0-\beta$.}
+
+We may take $w=1$ and pass to a subfamily of $\mathcal B(\bar1)$ with exactly $\beta$ members. No member of $\mathcal A(1)$ is disjoint from a member of this subfamily. By the Kruskal--Katona theorem, the number of $(a-1)$-subsets of $[2,N]$ that are disjoint from some member of a family of $\beta$ $a$-subsets of $[2,N]$ is smallest when the family consists of the first $\beta$ sets in lexicographic order. We count for this family.
+
+Suppose first that $\beta=c+q$ with $0\le q\le d$. The family consists of the $c$ sets that contain $\{2,3,4\}$ and of $q$ sets $\{2,3\}\cup S$ with $S\in\binom{[5,N]}{a-2}$. Each of the $\binom{N-4}{a-1}$ sets that avoid $\{2,3,4\}$ is disjoint from some member. So is each set $\{4\}\cup R$ for which $R\in\binom{[5,N]}{a-2}$ is disjoint from one of the $q$ sets $S$. Since $N-4\ge2(a-2)$, disjointness is a regular bipartite relation of positive degree between two copies of $\binom{[5,N]}{a-2}$, so there are at least $q$ such sets $R$. Therefore $|\mathcal A(1)|\le\binom{N-1}{a-1}-\binom{N-4}{a-1}-q=N_0-\beta$.
+
+Suppose now that $\beta=c+d+q$ with $0<q\le d$. The family consists of the $c+d$ sets that contain $\{2,3\}$ and of $q$ sets $\{2,4\}\cup S$ with $S\in\binom{[5,N]}{a-2}$. Each of the $\binom{N-3}{a-1}$ sets that avoid $\{2,3\}$ is disjoint from some member, and so are at least $q$ sets $\{3\}\cup R$ with $R\in\binom{[5,N]}{a-2}$. Therefore $|\mathcal A(1)|\le N_0-(c+d)-q=N_0-\beta$.
+
+\subsection*{Step 2. A dichotomy}
+\emph{Let $|\mathcal A|,|\mathcal B|>N_0$ and $w\in[N]$. Then either $|\mathcal A(\bar w)|$ and $|\mathcal B(\bar w)|$ are both less than $c$, or both are greater than $g$.}
+
+Let $x=|\mathcal A(\bar w)|$ and $y=|\mathcal B(\bar w)|$. If $y\ge c$, Step 1 with $\beta=\min(y,g)$ gives $x=|\mathcal A|-|\mathcal A(w)|>\min(y,g)$. By symmetry, if $x\ge c$, then $y>\min(x,g)$. So if one of $x,y$ is at least $c$, both are. In this case suppose that the smaller one, say $x$, is at most $g$. Then $x>\min(y,g)\ge x$, a contradiction.
+
+\subsection*{Step 3. Shifts}
+By Step 2, it remains to rule out cross-intersecting pairs with $|\mathcal A|,|\mathcal B|>N_0$ and
+\begin{equation}\label{big}
+|\mathcal A(\bar w)|>g\quad\text{and}\quad|\mathcal B(\bar w)|>g\qquad\text{for all }w\in[N].
+\end{equation}
+Let $U,V\subseteq[N]$ be disjoint, $|U|=|V|\ge1$ and $\min U<\min V$. The shift $S_{U,V}$ replaces each member $F$ of a family with $F\cap(U\cup V)=V$ by $(F\setminus V)\cup U$, unless the latter is already a member. It preserves the size of the family. If it changes the family, it lowers the sum of the lexicographic ranks of its members. Among all cross-intersecting pairs with \eqref{big} and with the given sizes, let $(\mathcal A,\mathcal B)$ be one for which the total sum of ranks is least. We say that a shift changes the pair if it changes $\mathcal A$ or $\mathcal B$, and write $(\mathcal A',\mathcal B')$ for the shifted pair.
+
+\begin{enumerate}[label=(\roman*),leftmargin=*]
+\item \emph{Suppose that $S_{U,V}$ changes the pair and that no shift $S_{U_1,V_1}$ with $|U_1|<|U|$ does. Then $\mathcal A'$ and $\mathcal B'$ are cross-intersecting.}
+Otherwise, by symmetry, there are disjoint sets $A_1\in\mathcal A'\setminus\mathcal A$ and $B_1\in\mathcal B'$. Then $U\subseteq A_1$, $A_1\cap V=\emptyset$, and $A_0=(A_1\setminus U)\cup V$ belongs to $\mathcal A$. Since $B_1\cap U=\emptyset$, we have $B_1\in\mathcal B$. Let $V_1=B_1\cap V$. If $V_1=\emptyset$, then $B_1$ is disjoint from $A_0$. If $V_1=V$, then $B_1$ was not moved, so $(B_1\setminus V)\cup U\in\mathcal B$, and this set is disjoint from $A_0$. In the remaining case let $U_1$ consist of the $|V_1|$ smallest elements of $U$. Then $S_{U_1,V_1}$ does not change $\mathcal B$, so $(B_1\setminus V_1)\cup U_1\in\mathcal B$, and this set is disjoint from $A_0$. Each case contradicts that $\mathcal A$ and $\mathcal B$ are cross-intersecting. For $|U|=1$ the assumption on smaller shifts is void, so shifts with $|U|=1$ always preserve the property.
+
+\item \emph{Suppose that $S_{U,V}$ changes the pair and that $\mathcal A'$ and $\mathcal B'$ are cross-intersecting. Then $|U|=1$ and, if $U=\{i\}$, both $|\mathcal A'(\bar i)|<c$ and $|\mathcal B'(\bar i)|<c$.}
+By the choice of the pair, $(\mathcal A',\mathcal B')$ violates \eqref{big}. By Step 2 there is a point $w$ with $|\mathcal A'(\bar w)|,|\mathcal B'(\bar w)|<c$. By \eqref{big} both numbers were greater than $g$ before the shift, so both families have changed. More precisely, more than $g-c=2d$ members of $\mathcal A(\bar w)$ were replaced by sets containing $w$, and $w\in U$. A shift moves at most $\binom{N-2|U|}{a-|U|}$ sets, and this is at most $\binom{N-4}{a-2}=d$ if $|U|\ge2$. Hence $|U|=1$ and $w=i$.
+
+\item \emph{Let $Y$ be an ordered set with $M$ elements, and let $\mathcal P,\mathcal Q\subseteq\binom Yr$ be unchanged by all shifts $S_{\{u\},\{v\}}$ with $u<v$. Then $|\mathcal P\cap\mathcal Q|\ge|\mathcal P||\mathcal Q|/\binom Mr$} \cite[Lemma 16]{FK}.
+We use induction on $M$. The cases $r=0$ and $r=M$ are trivial. Let $1$ denote the least element of $Y$. Let $\pi_1$ and $\pi_0$ be the densities of $\mathcal P(1)$ in $\binom{Y\setminus\{1\}}{r-1}$ and of $\mathcal P(\bar1)$ in $\binom{Y\setminus\{1\}}r$, and define $\chi_1,\chi_0$ similarly for $\mathcal Q$. If we remove any element from a member of $\mathcal P(\bar1)$, we obtain a member of $\mathcal P(1)$. Double counting gives $r|\mathcal P(\bar1)|\le(M-r)|\mathcal P(1)|$, which means $\pi_0\le\pi_1$. Likewise $\chi_0\le\chi_1$. With $\nu=r/M$, the induction hypothesis and Chebyshev's sum inequality give
+\[\frac{|\mathcal P\cap\mathcal Q|}{\binom Mr}\ge\nu\pi_1\chi_1+(1-\nu)\pi_0\chi_0\ge\big(\nu\pi_1+(1-\nu)\pi_0\big)\big(\nu\chi_1+(1-\nu)\chi_0\big)=\frac{|\mathcal P||\mathcal Q|}{\binom Mr^2}.\]
+\end{enumerate}
+
+\subsection*{Step 4. No shift with $|U|=1$ changes the pair}
+Suppose that $S_{\{i\},\{j\}}$ changes the pair, where $i<j$. By (i) and (ii), $|\mathcal A'(\bar i)|<c$. Let $Y=[N]\setminus\{i,j\}$, and let $\mathcal P,\mathcal Q\subseteq\binom Y{a-1}$ consist of the sets $F\setminus\{i,j\}$ for those $F\in\mathcal A$ with $F\cap\{i,j\}=\{i\}$ and $F\cap\{i,j\}=\{j\}$, respectively. Let $z$ be the number of members of $\mathcal A$ that avoid both $i$ and $j$. By \eqref{big}, $z+|\mathcal Q|>g$ and $z+|\mathcal P|>g$. On the other hand, $z+|\mathcal P\cap\mathcal Q|=|\mathcal A'(\bar i)|<c$. Hence $|\mathcal P\setminus\mathcal Q|>2d$ and $|\mathcal Q\setminus\mathcal P|>2d$.
+
+We claim that $\mathcal P$ and $\mathcal Q$ are unchanged by all shifts $S_{\{u\},\{v\}}$ with $u,v\in Y$ and $u<v$. Otherwise such a shift changes the pair, and by (i) and (ii) fewer than $c$ members of the shifted family avoid $u$. In particular, fewer than $c$ members of $\mathcal A$ avoid both $u$ and $v$. But more than $4d$ members of $\mathcal A$ correspond to the symmetric difference of $\mathcal P$ and $\mathcal Q$. For each $R\in\binom Y{a-1}$ in this symmetric difference, exactly one of $R\cup\{i\}$ and $R\cup\{j\}$ is in $\mathcal A$. The number of $(a-1)$-subsets of $Y$ that meet $\{u,v\}$ is $\binom{N-3}{a-2}+\binom{N-4}{a-2}=c+2d$. So more than $2d-c\ge c$ members of $\mathcal A$ avoid both $u$ and $v$, a contradiction.
+
+Put $M=N-2$ and $r=a-1$. Then $c+d=\binom{M-1}{r-1}$ and $c=\binom{M-2}{r-2}$. By (iii) and $2d\ge c+d$,
+\[|\mathcal P\cap\mathcal Q|>\frac{(2d)^2}{\binom Mr}\ge\frac{\binom{M-1}{r-1}^2}{\binom Mr}=\frac{r(M-1)}{M(r-1)}\binom{M-2}{r-2}\ge c .\]
+This contradicts $|\mathcal P\cap\mathcal Q|<c$.
+
+\subsection*{Step 5. Conclusion}
+If some shift changes the pair, choose one with $|U|$ least. By (i) and (ii), $|U|=1$, contrary to Step 4. So no shift changes the pair. It follows that $\mathcal A$ and $\mathcal B$ are initial segments of the lexicographic order: if $F\in\mathcal A$ and $G\notin\mathcal A$ precedes $F$, then the shift with $U=G\setminus F$ and $V=F\setminus G$ changes $\mathcal A$. Since $g\ge0$, \eqref{big} with $w=1$ shows that both families have a member that avoids $1$. The $a$-sets that contain $1$ precede all others, so both families contain all of them. As $N\ge2a$, a member of $\mathcal A$ that avoids $1$ is disjoint from some $a$-set containing $1$, and this set belongs to $\mathcal B$. This contradiction completes the proof of Lemma~\ref{fk}.\qed
+
+\section*{Data availability}
+The programs, the certificates and the output for every $n$ are available at \url{https://github.com/bibek-nagpal/intersecting-family-diversity}.
+
+\section*{Acknowledgements}
+Claude Opus 5.6 (Anthropic) was used in the ideas, research, proofs, code and text of this paper, under the author's direction.
+
+\begin{thebibliography}{99}
+\bibitem{EKR} P. Erd\H{o}s, C. Ko and R. Rado, \emph{Intersection theorems for systems of finite sets}, Quart. J. Math. Oxford Ser. (2) \textbf{12} (1961), 313--320.
+\bibitem{EL} P. Erd\H{o}s and L. Lov\'asz, \emph{Problems and results on $3$-chromatic hypergraphs and some related questions}, in: Infinite and finite sets, Vol. II, Colloq. Math. Soc. J\'anos Bolyai \textbf{10}, North-Holland, Amsterdam, 1975, 609--627.
+\bibitem{Fil} Y. Filmus, \emph{An orthogonal basis for functions over a slice of the Boolean hypercube}, Electron. J. Combin. \textbf{23} (2016), no. 1, Paper 1.23.
+\bibitem{F17} P. Frankl, \emph{Antichains of fixed diameter}, Mosc. J. Comb. Number Theory \textbf{7} (2017), no. 3, 189--219.
+\bibitem{F20} P. Frankl, \emph{Maximum degree and diversity in intersecting hypergraphs}, J. Combin. Theory Ser. B \textbf{144} (2020), 81--94.
+\bibitem{FK} P. Frankl and A. Kupavskii, \emph{Diversity}, J. Combin. Theory Ser. A \textbf{182} (2021), Paper 105468.
+\bibitem{FT} P. Frankl and N. Tokushige, \emph{Extremal problems for finite sets}, Student Mathematical Library \textbf{86}, American Mathematical Society, Providence, RI, 2018.
+\bibitem{FW24} P. Frankl and J. Wang, \emph{Improved bounds on the maximum diversity of intersecting families}, European J. Combin. \textbf{118} (2024), Paper 103885.
+\bibitem{FW} P. Frankl and J. Wang, \emph{On the $C$-diversity of intersecting $k$-graphs}, European J. Combin. \textbf{130} (2025), Paper 104199.
+\bibitem{H} H. Huang, \emph{Two extremal problems on intersecting families}, European J. Combin. \textbf{76} (2019), 1--9.
+\bibitem{Ka} G. Katona, \emph{A theorem of finite sets}, in: Theory of graphs (Tihany, 1966), Akad\'emiai Kiad\'o, Budapest, 1968, 187--207.
+\bibitem{Ko} R. Kocupyr, \emph{max-diversity-lean4}, version 1.0.0, GitHub repository, 23 December 2026, \url{https://github.com/RoaminS/max-diversity-lean4}.
+\bibitem{Kr} J. B. Kruskal, \emph{The number of simplices in a complex}, in: Mathematical optimization techniques, Univ. of California Press, Berkeley, 1963, 251--278.
+\bibitem{K} A. Kupavskii, \emph{Diversity of uniform intersecting families}, European J. Combin. \textbf{74} (2018), 39--47.
+\bibitem{LP} N. Lemons and C. Palmer, \emph{The unbalance of set systems}, Graphs Combin. \textbf{24} (2008), no. 4, 361--365.
+\bibitem{MPW} V. Magnan, C. Palmer and R. Wood, \emph{A generalization of diversity for intersecting families}, European J. Combin. \textbf{122} (2024), Paper 104041.
+\bibitem{W} A. Z. Wagner, \emph{Refuting conjectures in extremal combinatorics via linear programming}, J. Combin. Theory Ser. A \textbf{169} (2020), Paper 105130.
+\bibitem{Wi} wispiANt, \emph{lean-proofs}, folder \texttt{frankl-wang-diversity}, GitHub repository, first commit \texttt{887d2d5} of 16 December 2026, \url{https://github.com/wispiANt/lean-proofs/tree/main/frankl-wang-diversity}.
+\bibitem{Z} L. Zhang, \emph{Maximum diversity of intersecting families}, preprint, 2026, arXiv:2612.08871v1.
+\end{thebibliography}
+\end{document}

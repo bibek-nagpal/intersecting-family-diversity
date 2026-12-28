@@ -25,7 +25,7 @@ static inline double lo(double a){return a;} static inline double hi(double a){r
 static inline double Sqrt(double a){return sqrt(a);}
 static inline I hull(double a,double b){return I(-a,b,0);}
 
-template<class R> struct Step{ // Lemma 5.2 constants for (m,t)
+template<class R> struct Step{ // Lemma 4.2 constants for (m,t)
   bool ok; R p,B,c,M,kap,Q; int m,t;
   void init(int m_,int t_){m=m_;t=t_; R P[4];P[0]=1.0; for(int j=1;j<=3;j++)P[j]=P[j-1]*(R(double(t-j+1))/R(double(m-t-j+1)));
     double mu1=m,mu2=2.0*(m-1),mu3=3.0*(m-2);
