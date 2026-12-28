@@ -37,8 +37,8 @@ fd97754a47ae2286853c90a6d02dfd635c36ecc5eb8d6dc0a64f530265fafb38  ./logs/main_ce
 fe4bf662bae9f9b5808243b84f1c7eb5800af28462d7b70eaf5ac20f07ef081d  ./logs/second_recursion.txt
 5a5ef94349da2b9b26e5fef62d48b89d22f6c40526e9f1ee91a65ae69191a03d  ./logs/second_summary.txt
 041c07f1cbf738b4514099c2680238c6174ad40a811c2d30d2b2ee60756fbe6c  ./paper/figure1.pdf
-cef0e62077751faa540d0b2c3eb35fb3b152aa09d8b34ed82d39477986301257  ./paper/main.pdf
-02fe79d97df46ca462aa1ac0edd5106c6cf739f10a365936b6d4f9d2e408d63b  ./paper/main.tex
+f1aa6c4197d2ed6d333dfa087640ddc8d0df1802e92968159e43f3e421e958a8  ./paper/main.pdf
+c9608df9ae2cc6adcd53a222ce1055e87480736ebe8ba69bd7c068acd55f3c5d  ./paper/main.tex
 6850e330690afc37ab7c155b7f5227b02ac94af5e8d775e2a3eae022c84f98de  ./second-check/README.md
 22e9efd81c922f59d57f95abeb28da1fad23a12a1d4b177943113c5249ba1daf  ./second-check/cert_ref.py
 bc41832277ddb184cab94fa65890e58b4ba94741893645810001cc8fed016e93  ./second-check/fam.cpp
